@@ -27,13 +27,13 @@ def worker(phase, data_root, source_root):
     from PySide6.QtWidgets import QApplication
 
     sys.path.insert(0, str(source_root))
-    loader = importlib.machinery.SourceFileLoader("mindmap_app", str(source_root / "app.pyw"))
+    loader = importlib.machinery.SourceFileLoader("mindmap_app", str(source_root / ("app.py" if (source_root / "app.py").exists() else "app.pyw")))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
-    window = module.MindMapWindow(data_root)
+    window = module.MindMapWindow(data_root, gallery_root=data_root)
     window.setAttribute(Qt.WA_ShowWithoutActivating, True)
     window.resize(1200, 800)
     window.show()
@@ -58,6 +58,30 @@ def worker(phase, data_root, source_root):
 
     def state():
         return json.loads(js("window.serializeMindMapState()"))
+
+    def check_search(query, expected_id, drawing=False):
+        # Track scrollIntoView, selection and camera while filtering.
+        before = state()
+        js("window.__searchScrolls=0; window.__oldScroll=Element.prototype.scrollIntoView; Element.prototype.scrollIntoView=function(...args){window.__searchScrolls++; return window.__oldScroll.apply(this,args)}")
+        js("document.querySelector('#bubble-search-input').value=" + json.dumps(query) + "; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input'))")
+        visible = json.loads(js("JSON.stringify([...document.querySelectorAll('.bubble-index-item')].filter(x=>x.getClientRects().length > 0).map(x=>x.dataset.id))"))
+        assert visible == [expected_id], visible
+        assert js("window.__searchScrolls") == 0
+        after = state()
+        assert after == before, "Typing search changed map state"
+        js("document.querySelector('#bubble-search-input').value='无匹配关键词123'; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input'))")
+        assert js("[...document.querySelectorAll('.bubble-index-item')].every(x=>x.getClientRects().length === 0)")
+        assert js("Boolean(document.querySelector('.bubble-search-empty') && document.querySelector('.bubble-search-empty').getClientRects().length > 0)")
+        js("document.querySelector('#bubble-search-input').value=''; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input'))")
+        assert js("[...document.querySelectorAll('.bubble-index-item')].every(x=>x.getClientRects().length > 0)")
+        js("document.querySelector('#bubble-search-input').value=" + json.dumps(query) + "; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input')); [...document.querySelectorAll('.bubble-index-item')].find(x=>x.dataset.id===" + json.dumps(expected_id) + ").click()")
+        selected = state()
+        if drawing:
+            page = next(p for p in selected["drawingPages"] if p["id"] == selected["activePageId"])
+            assert page["selectedCardId"] == expected_id
+        else:
+            assert selected["selectedId"] == expected_id
+        js("Element.prototype.scrollIntoView=window.__oldScroll; document.querySelector('#bubble-search-input').value=''; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input'))")
 
     wait_for("Boolean(window.serializeMindMapState && window.serializeMindMapState())")
     wait_for("document.querySelector('#save-status').textContent === '已保存'")
@@ -103,10 +127,7 @@ def worker(phase, data_root, source_root):
         assert styles["footer"] <= styles["composer"], styles
         assert js("document.body.classList.contains('monochrome')")
     elif phase == "interactions":
-        js("document.querySelector('#bubble-search-input').value='子分支'; document.querySelector('#bubble-search-input').dispatchEvent(new Event('input'))")
-        assert js("Boolean(document.querySelector('.bubble-index-item.search-match'))")
-        js("document.querySelector('#bubble-search-input').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true}))")
-        assert js("document.querySelectorAll('.bubble.revealed').length === 1")
+        check_search("子分支", state()["nodes"][1]["id"])
         # Deleting a parent detaches its child. Undo restores the original relationship.
         before_delete = state()["nodes"]
         root_id, child_id = before_delete[0]["id"], before_delete[1]["id"]
@@ -271,21 +292,24 @@ def worker(phase, data_root, source_root):
         temp_id = state()["drawingPages"][-1]["selectedCardId"]
         js("document.querySelector('#thought-input').value='换行原文'; document.querySelector('#composer').requestSubmit()")
         wait_for("JSON.parse(window.serializeMindMapState()).drawingPages.some(p=>p.cards.some(c=>c.text==='换行原文'))")
-        assert js("Boolean(document.querySelector('.drawing-card.selected .card-actions .card-link-add') && document.querySelector('.drawing-card.selected .card-actions .card-newline'))")
-        js("document.querySelector('.drawing-card.selected .card-newline').click()")
-        assert js("document.querySelector('#thought-input').value") == "换行原文\n"
+        assert js("Boolean(document.querySelector('.drawing-card.selected .card-actions .card-link-add'))")
+        assert js("!document.querySelector('.card-newline')"), "Newline button must be removed"
+        js("document.querySelector('#thought-input').value='换行原文'; document.querySelector('#thought-input').focus()")
+        QTest.keyClick(window.view.focusProxy(), Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        wait_for("document.querySelector('#thought-input').value === " + json.dumps("换行原文\n"))
         js("document.querySelector('#thought-input').value += '续写'; document.querySelector('#thought-input').focus()")
         QTest.keyClick(window.view.focusProxy(), Qt.Key.Key_Return)
         wait_for("JSON.parse(window.serializeMindMapState()).drawingPages.some(p=>p.cards.some(c=>c.text===" + json.dumps("换行原文\n续写") + "))")
         assert js("document.querySelector('#thought-input').value === ''")
-        js("document.querySelector('#thought-input').value='已有草稿'; document.querySelector('.drawing-card.selected .card-newline').click()")
-        draft = js("document.querySelector('#thought-input').value")
-        assert "已有草稿" in draft and "\n" in draft, draft
+        js("document.querySelector('#thought-input').value='已有草稿'; document.querySelector('#thought-input').focus()")
+        QTest.keyClick(window.view.focusProxy(), Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        wait_for("document.querySelector('#thought-input').value === " + json.dumps("已有草稿\n"))
         js("document.querySelector('#thought-input').value += '续写'; document.querySelector('#thought-input').focus()")
         QTest.keyClick(window.view.focusProxy(), Qt.Key.Key_Return)
         wait_for("document.querySelector('#thought-input').value === ''")
         original = next(c for p in state()["drawingPages"] for c in p["cards"] if c["id"] == temp_id)
         assert "已有草稿" in original["text"] and "续写" in original["text"], original
+        check_search("续写", temp_id, drawing=True)
         for route in ("corner", "context"):
             def trigger_delete():
                 if route == "corner":
@@ -609,14 +633,14 @@ def run():
     temporary = Path(tempfile.mkdtemp(prefix="fuxiang-smoke-"))
     try:
         data_root = temporary / "data"
-        from updater import RELEASE_FILES, check_for_update, select_runtime
+        from updater import RELEASE_FILES, check_for_update, select_runtime, release_source
         install = temporary / "install"
         source_copy = temporary / "release-source"
         cache = temporary / "update-cache"
         for directory in (install, source_copy):
             directory.mkdir()
             for name in RELEASE_FILES:
-                shutil.copy2(ROOT / name, directory / name)
+                shutil.copy2(ROOT / release_source(name), directory / (release_source(name) if directory == source_copy else name))
             (directory / "update_config.json").write_text(
                 json.dumps({"repository": "staryx123/FuxiangMindMap"}), encoding="utf-8")
         old_version = (install / "VERSION").read_text(encoding="utf-8").strip()

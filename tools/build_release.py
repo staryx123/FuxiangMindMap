@@ -8,7 +8,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from updater import RELEASE_FILES
+from updater import RELEASE_FILES, release_source
 
 
 def main():
@@ -22,7 +22,7 @@ def main():
     if args.repository and not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repository):
         parser.error('Invalid repository')
     for name in RELEASE_FILES:
-        if Path(name).name != name or not (ROOT / name).is_file():
+        if Path(name).name != name or not (ROOT / release_source(name)).is_file():
             parser.error(f'Missing or invalid release file: {name}')
     args.output_dir.mkdir(parents=True, exist_ok=True)
     target = args.output_dir / f'FuxiangMindMap-{version}.zip'
@@ -31,7 +31,7 @@ def main():
             if name == 'update_config.json' and args.repository:
                 archive.writestr(name, json.dumps({'repository': args.repository}, ensure_ascii=False) + '\n')
             else:
-                archive.write(ROOT / name, name)
+                archive.write(ROOT / release_source(name), name)
     print(target)
 
 

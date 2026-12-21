@@ -7,13 +7,13 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Allowed = @(
-    '.gitignore', 'app.pyw', 'app.js', 'index.html', 'styles.css', 'glass.js',
+    '.gitignore', 'app.py', 'app.js', 'index.html', 'styles.css', 'glass.js',
     'data_store.py', 'image_transfer.py', 'updater.py', 'VERSION',
     'update_config.json', 'README.md', 'requirements.txt',
     'tests/test_data_store.py', 'tests/test_image_bridge.py',
     'tests/test_web_links.py', 'tests/test_updater.py',
     'tools/verify_mindmap.py', 'tools/verify_glass.cjs', 'tools/make_wallpapers.py',
-    'tools/build_release.py', 'tools/publish_release.ps1', '.github/workflows/release.yml'
+    'tools/build_release.py', 'tools/build_exe.py', 'tools/publish_release.ps1', '.github/workflows/release.yml'
 )
 function Invoke-ReleaseGit {
     param([string[]]$Arguments)
@@ -45,7 +45,11 @@ try {
     $config = Get-Content -Raw -Encoding UTF8 update_config.json | ConvertFrom-Json
     if ($config.repository -ne 'staryx123/FuxiangMindMap') { throw 'Unexpected update repository.' }
     $tracked = @(Invoke-ReleaseGit @('ls-files'))
+    # Allow a v1.1 checkout to record the one-time rename to app.py.
+    $legacy = 'app.pyw'
+    $renaming = ($tracked -ccontains $legacy) -and !(Test-Path -LiteralPath $legacy)
     foreach ($file in $tracked) {
+        if ($renaming -and $file -ceq $legacy) { continue }
         if ($Allowed -cnotcontains $file) { throw "Tracked file outside whitelist: $file" }
     }
     $staged = @(Invoke-ReleaseGit @('diff', '--cached', '--name-only'))
@@ -62,11 +66,13 @@ try {
     }
     $files = @($Allowed | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if ($files.Count -ne $Allowed.Count) { throw 'A required release source file is missing.' }
+    if ($renaming) { $files += $legacy }
     $committed = $false
     try {
-        $null = Invoke-ReleaseGit (@('add', '--') + $files)
+        $null = Invoke-ReleaseGit (@('add', '-A', '--') + $files)
         $changes = @(Invoke-ReleaseGit @('diff', '--cached', '--name-only'))
         foreach ($file in $changes) {
+            if ($renaming -and $file -ceq $legacy) { continue }
             if ($Allowed -cnotcontains $file) { throw "Unexpected staged file: $file" }
         }
         if ($changes.Count -gt 0) {

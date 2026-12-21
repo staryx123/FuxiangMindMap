@@ -1,0 +1,58 @@
+name: Release
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - VERSION
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Read version
+        id: version
+        run: |
+          python -c 'import pathlib, re; v = pathlib.Path("VERSION").read_text().strip(); assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v), "Invalid VERSION"'
+          echo "version=$(cat VERSION | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
+      - name: Test updater and check application syntax
+        run: |
+          python -m unittest discover -s tests -p 'test_updater.py' -v
+          python -m py_compile app.pyw updater.py data_store.py image_transfer.py
+          node --check app.js
+      - name: Build archive
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: python tools/build_release.py --repository "$REPOSITORY"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite."
+            exit 1
+          fi
+          if git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
+            if [ "$(git rev-parse "$tag^{commit}")" != "$GITHUB_SHA" ]; then
+              echo "Tag $tag points to another commit."
+              exit 1
+            fi
+            gh release create "$tag" "artifacts/releases/FuxiangMindMap-$VERSION.zip" --verify-tag --generate-notes --title "$tag"
+          else
+            gh release create "$tag" "artifacts/releases/FuxiangMindMap-$VERSION.zip" --target "$GITHUB_SHA" --generate-notes --title "$tag"
+          fi

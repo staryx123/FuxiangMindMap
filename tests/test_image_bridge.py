@@ -16,7 +16,7 @@ from data_store import MindMapStore
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LOADER = SourceFileLoader("mindmap_app_host", str(ROOT / "app.pyw"))
+LOADER = SourceFileLoader("mindmap_app_host", str(ROOT / "app.py"))
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 APP_HOST = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(APP_HOST)

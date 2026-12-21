@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from urllib.error import HTTPError
 import warnings
 import zipfile
 
@@ -62,6 +63,72 @@ class UpdaterTests(unittest.TestCase):
                 return data
             raise AssertionError(url)
         return fetch
+
+    def limited_fetcher(self, data, *, status=403, manifest_changes=None, **options):
+        normal = self.fetcher(data, **options)
+        api = 'https://api.github.com/repos/owner/repo/releases/latest'
+        manifest = 'https://github.com/owner/repo/releases/latest/download/FuxiangMindMap-update.json'
+        calls = []
+
+        def fetch(url, limit):
+            calls.append(url)
+            if url == api:
+                raise HTTPError(url, status, 'simulated', {}, None)
+            if url == manifest:
+                if status not in (403, 429):
+                    self.fail('Unexpected fallback')
+                release = json.loads(normal(api, limit))
+                release['repository'] = 'owner/repo'
+                release.update(manifest_changes or {})
+                return json.dumps(release).encode()
+            return normal(url, limit)
+
+        return fetch, calls
+
+    def test_rate_limit_uses_validated_manifest(self):
+        for status in (403, 429):
+            with self.subTest(status=status):
+                fetch, calls = self.limited_fetcher(self.archive(), status=status)
+                cache = self.cache / str(status)
+                self.assertEqual(check_for_update(self.install, cache, fetch=fetch), '1.2.0')
+                self.assertNotEqual(select_runtime(self.install, cache), self.install)
+                self.assertEqual(calls[:2], [
+                    'https://api.github.com/repos/owner/repo/releases/latest',
+                    'https://github.com/owner/repo/releases/latest/download/FuxiangMindMap-update.json',
+                ])
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(self.user.read_text(encoding='utf-8'), 'private')
+
+    def test_manifest_rejects_wrong_repository_and_invalid_assets(self):
+        cases = [
+            {'manifest_changes': {'repository': 'other/repo'}},
+            {'manifest_changes': {'repository': None}},
+            {'manifest_changes': {'draft': True}},
+            {'manifest_changes': {'prerelease': True}},
+            {'asset_changes': {'digest': 'sha256:invalid'}},
+            {'asset_changes': {'digest': 'sha256:' + '0' * 64}},
+            {'asset_changes': {'size': 1}},
+            {'asset_changes': {'browser_download_url': 'https://example.com/file.zip'}},
+            {'archive': self.archive(repository='other/repo')},
+        ]
+        for case in cases:
+            with self.subTest(case=case.keys()):
+                options = dict(case)
+                data = options.pop('archive', self.archive())
+                fetch, calls = self.limited_fetcher(data, **options)
+                with self.assertRaises((ValueError, OSError)):
+                    check_for_update(self.install, self.cache, fetch=fetch)
+                self.assertGreaterEqual(len(calls), 2)
+                self.assertEqual(select_runtime(self.install, self.cache), self.install)
+                self.assertEqual(self.user.read_text(encoding='utf-8'), 'private')
+
+    def test_other_http_errors_do_not_fallback(self):
+        for status in (404, 500):
+            with self.subTest(status=status):
+                fetch, calls = self.limited_fetcher(self.archive(), status=status)
+                with self.assertRaises(HTTPError):
+                    check_for_update(self.install, self.cache, fetch=fetch)
+                self.assertEqual(calls, ['https://api.github.com/repos/owner/repo/releases/latest'])
 
     def test_unconfigured_does_not_fetch(self):
         (self.install / 'update_config.json').write_text('{}', encoding='utf-8')

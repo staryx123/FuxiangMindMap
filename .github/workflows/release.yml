@@ -14,9 +14,18 @@ concurrency:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -27,15 +36,19 @@ jobs:
         run: |
           python -c 'import pathlib, re; v = pathlib.Path("VERSION").read_text().strip(); assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v), "Invalid VERSION"'
           echo "version=$(cat VERSION | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
-      - name: Test updater and check application syntax
+      - name: Install runtime and Windows build tools
+        run: python -m pip install -r requirements.txt pyinstaller==6.21.0 pyinstaller-hooks-contrib==2026.6
+      - name: Check application and run isolated tests
         run: |
-          python -m unittest discover -s tests -p 'test_updater.py' -v
-          python -m py_compile app.pyw updater.py data_store.py image_transfer.py
           node --check app.js
-      - name: Build archive
+          python -m unittest discover -s tests -v
+          python tools/verify_mindmap.py
+      - name: Build Windows app and compatible update
         env:
           REPOSITORY: ${{ github.repository }}
-        run: python tools/build_release.py --repository "$REPOSITORY"
+        run: |
+          python tools/build_release.py --repository "$REPOSITORY"
+          python tools/build_exe.py
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,7 +65,11 @@ jobs:
               echo "Tag $tag points to another commit."
               exit 1
             fi
-            gh release create "$tag" "artifacts/releases/FuxiangMindMap-$VERSION.zip" --verify-tag --generate-notes --title "$tag"
+            target=(--verify-tag)
           else
-            gh release create "$tag" "artifacts/releases/FuxiangMindMap-$VERSION.zip" --target "$GITHUB_SHA" --generate-notes --title "$tag"
+            target=(--target "$GITHUB_SHA")
           fi
+          gh release create "$tag" "${target[@]}" --title "浮想 $tag" \
+            --notes "Windows 电脑请下载 FuxiangMindMap-$VERSION-Windows-x64.zip，完整解压后双击 FuxiangMindMap.exe。请保留旁边的 _internal 文件夹。较小的 ZIP 供程序自动更新使用。" \
+            "artifacts/releases/FuxiangMindMap-$VERSION-Windows-x64.zip" \
+            "artifacts/releases/FuxiangMindMap-$VERSION.zip"

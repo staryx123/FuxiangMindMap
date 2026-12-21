@@ -26,6 +26,8 @@ Windows 桌面思维导图。主屏幕用于整理气泡与分支，“画图思
 
 较小的 `FuxiangMindMap-版本号.zip` 供应用自动下载，保留了 v1.1.0 启动器需要的文件名。自动更新会升级程序逻辑和界面，原有启动器保持不变。首次改用 EXE 或将来需要升级内置 Python、Qt 时，请下载完整 Windows 包。
 
+从 v1.2.1 起，GitHub 接口返回 403 或 429 时，程序会读取同一仓库最新正式版的 `FuxiangMindMap-update.json`，继续按相同规则校验更新包。如果旧版一直没有收到更新，也可手动下载完整 Windows 包，解压到新文件夹后运行。
+
 ## 开发、验证与发布
 
 使用 Windows x64 和 Python 3.11，在项目根目录运行以下命令。源码调试入口为 `python app.py`。测试使用临时存档。
@@ -40,4 +42,4 @@ python tools/build_exe.py
 
 两个压缩包均输出到 `artifacts/releases`。EXE 构建目录为 `artifacts/windows/FuxiangMindMap`，请在独立目录解压使用。为保护已有文件，构建器遇到同版本 Windows 压缩包或被修改的构建目录会停止。
 
-维护者将 `VERSION` 改为新的三段数字版本号，例如 `1.2.1`，在有推送权限的 Git 环境中运行 `./tools/publish_release.ps1 -Tag v1.2.1`。脚本核对文件清单、运行测试、试打更新包并将源码提交到 main。main 的 VERSION 改变时，Release 工作流在 Windows 上测试并发布两个压缩包，支持在 Actions 中手动重试。
+维护者将 `VERSION` 改为新的三段数字版本号，例如 `1.2.2`，在有推送权限的 Git 环境中运行 `./tools/publish_release.ps1 -Tag v1.2.2`。脚本核对文件清单、运行测试、试打更新包并将源码提交到 main。main 的 VERSION 改变时，Release 工作流在 Windows 上测试并发布两个压缩包和更新清单，支持在 Actions 中手动重试。

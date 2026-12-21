@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import uuid
@@ -131,12 +132,30 @@ def _stage(data, cache, repo, version):
         staged.rename(cache / f"v{version}-{uuid.uuid4().hex}")
 
 
+def _latest_release(repo, fetch):
+    try:
+        raw = fetch(f"https://api.github.com/repos/{repo}/releases/latest", 1024 * 1024)
+    except HTTPError as exc:
+        if exc.code not in (403, 429):
+            raise
+        exc.close()
+        # GitHub's public asset downloads don't share the anonymous API quota.
+        url = f"https://github.com/{repo}/releases/latest/download/FuxiangMindMap-update.json"
+        release = json.loads(fetch(url, 64 * 1024))
+        if not isinstance(release, dict) or release.get("repository") != repo:
+            raise ValueError("更新清单的仓库不匹配")
+        if release.get("draft") is not False or release.get("prerelease") is not False:
+            raise ValueError("更新清单不是正式版本")
+        return release
+    return json.loads(raw)
+
+
 def check_for_update(install_dir, cache_dir, *, fetch=_fetch):
     repo = _repository(install_dir)
     if not repo:
         return None
     current = _read_version(select_runtime(install_dir, cache_dir))
-    release = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/latest", 1024 * 1024))
+    release = _latest_release(repo, fetch)
     if release.get("draft") or release.get("prerelease"):
         return None
     tag = release.get("tag_name", "")

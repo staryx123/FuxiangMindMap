@@ -409,7 +409,8 @@ class MindMapWindow(QMainWindow):
 
     def __init__(self, data_root=None, gallery_root=None):
         super().__init__()
-        self.setWindowTitle("浮想 · 气泡思维导图")
+        self.version = Path(__file__).with_name("VERSION").read_text(encoding="utf-8").strip()
+        self.setWindowTitle(f"浮想 · 气泡思维导图  ·  v{self.version}")
         self.setMinimumSize(900, 620)
 
         data_root = Path(data_root) if data_root is not None else Path(os.environ.get("LOCALAPPDATA", Path.home())) / "FuxiangMindMap"
@@ -507,7 +508,7 @@ class MindMapWindow(QMainWindow):
 
     @Slot(str)
     def _show_update(self, version):
-        self.setWindowTitle(f"浮想 · 气泡思维导图  ·  v{version} 已下载，重启后生效")
+        self.setWindowTitle(f"浮想 · 气泡思维导图  ·  v{self.version}  ·  v{version} 已下载，重启后生效")
 
     def start_updates(self, install_dir):
         from updater import check_for_update, update_cache_dir
@@ -540,7 +541,10 @@ def main(install_dir=None):
     app.setPalette(app.palette())
 
     install_dir = install_dir or Path(__file__).resolve().parent
-    window = MindMapWindow(gallery_root=install_dir)
+    # PyInstaller keeps the web resources and version inside _internal. The
+    # optional wallpaper folder stays beside the EXE across cached updates.
+    gallery_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else install_dir
+    window = MindMapWindow(gallery_root=gallery_root)
     window.showMaximized()
     window.start_updates(install_dir)
     sys.exit(app.exec())

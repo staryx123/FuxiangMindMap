@@ -21,6 +21,11 @@ MAX_EXPANDED = 48 * 1024 * 1024
 VERSION_PATTERN = r"(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}"
 
 
+def release_source(name):
+    """The original v1.1 launcher requires exactly these 11 archive names."""
+    return "app.py" if name == "app.pyw" else name
+
+
 def _version(value):
     if not isinstance(value, str) or not re.fullmatch(VERSION_PATTERN, value):
         raise ValueError("无效的发行版本号")

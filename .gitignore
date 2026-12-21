@@ -1,6 +1,6 @@
 *
 !/.gitignore
-!/app.pyw
+!/app.py
 !/app.js
 !/index.html
 !/styles.css
@@ -24,6 +24,7 @@
 !/tools/verify_glass.cjs
 !/tools/make_wallpapers.py
 !/tools/build_release.py
+!/tools/build_exe.py
 !/tools/publish_release.ps1
 !/.github/
 /.github/*

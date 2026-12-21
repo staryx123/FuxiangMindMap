@@ -4,17 +4,17 @@ Windows 桌面思维导图。主屏幕用于整理气泡与分支，“画图思
 
 ## 安装与启动
 
-1. 安装 64 位 Python 3.11。
-2. 从 [最新正式版](https://github.com/staryx123/FuxiangMindMap/releases/latest) 下载名称以 `FuxiangMindMap-` 开头的版本压缩包，解压到独立文件夹。
-3. 在解压目录打开终端，执行 `python -m pip install -r requirements.txt` 安装 PySide6。
-4. 双击 `app.pyw`。也可以在该目录执行 `python app.pyw`。
+1. 从 [最新正式版](https://github.com/staryx123/FuxiangMindMap/releases/latest) 下载文件名以 `-Windows-x64.zip` 结尾的压缩包。Windows 64 位电脑无需另装 Python。
+2. 完整解压到独立文件夹，保留 `_internal` 目录。双击 `FuxiangMindMap.exe` 启动，可为它创建桌面快捷方式。
+3. 已使用旧版的用户请先退出旧程序，再打开 EXE。同一 Windows 用户下会继续使用原存档。如需使用原有壁纸，将“图库”文件夹放在 EXE 旁。
 
 ## 操作
 
-- 在主屏幕输入文字并按 Enter 创建气泡。选中气泡后输入可创建分支。右侧可以搜索和定位。
+- 在主屏幕输入文字并按 Enter 创建气泡。选中气泡后输入可创建分支。
+- 在右栏搜索当前页的气泡或图文框正文。输入时画布保持原位，列表只显示含关键词的条目。点击条目可定位，清空搜索恢复全部条目。
 - 左上角的加号新建画图页。双击标签改名，右键删除页面。拖动“框大小”滑杆可同步调整当前页所有框。
 - 将图片拖到框上，或选中框后按 Ctrl+V，也可右键粘贴图片。继续添加会保留已有图片。
-- 底部输入框按 Enter 保存并清空。点卡片右下角“换行 +”可接着已有文字写下一行，编辑中也可按 Shift+Enter。双击卡片文字可直接修改。
+- 画图页底部输入框按 Enter 保存并清空，按 Shift+Enter 换行。双击卡片文字可直接修改。
 - “添加链接 +”可录入网页地址。有效地址有黑色下划线，格式有误的地址显示红字。点圆圈减号移除链接。
 - 删除图文框或画图页需要确认。当前窗口内可按 Ctrl+Z 依次找回最近 50 次删除的框、画图页或主屏气泡。在文字输入区内，Ctrl+Z 优先撤销输入。
 
@@ -24,14 +24,20 @@ Windows 桌面思维导图。主屏幕用于整理气泡与分支，“画图思
 
 启动时及运行期间每隔 6 小时，程序会从本项目的 GitHub Releases 检查正式版，无需登录。新版本下载后会验证 SHA-256、大小、版本、来源和文件清单，单独保存到 `%LOCALAPPDATA%\FuxiangMindMapUpdates`。标题栏提示更新就绪后，正常关闭并重新打开原来的启动器即可。网络异常时可照常使用当前版本。更新包不包含个人资料，软件升级也不会同步不同电脑上的笔记。
 
-## 验证与发布
+较小的 `FuxiangMindMap-版本号.zip` 供应用自动下载，保留了 v1.1.0 启动器需要的文件名。自动更新会升级程序逻辑和界面，原有启动器保持不变。首次改用 EXE 或将来需要升级内置 Python、Qt 时，请下载完整 Windows 包。
 
-在项目根目录运行以下命令。测试使用临时存档。
+## 开发、验证与发布
+
+使用 Windows x64 和 Python 3.11，在项目根目录运行以下命令。源码调试入口为 `python app.py`。测试使用临时存档。
 
 ```powershell
+python -m pip install -r requirements.txt pyinstaller==6.21.0 pyinstaller-hooks-contrib==2026.6
 python -m unittest discover -s tests -v
 python tools/verify_mindmap.py
 python tools/build_release.py --repository staryx123/FuxiangMindMap
+python tools/build_exe.py
 ```
 
-本地生成的发行包位于 `artifacts/releases`。维护者将 `VERSION` 改为新的三段数字版本号，例如 `1.1.1`，在有推送权限的 Git 环境中运行 `./tools/publish_release.ps1 -Tag v1.1.1`。脚本会核对文件清单、运行测试、试打包并将源码提交到 main。仓库的 Release 工作流在 main 的 VERSION 改变时创建对应标签和正式版，支持在 Actions 中手动重试。仅修改本地文件或普通文档不会发布新版。
+两个压缩包均输出到 `artifacts/releases`。EXE 构建目录为 `artifacts/windows/FuxiangMindMap`，请在独立目录解压使用。为保护已有文件，构建器遇到同版本 Windows 压缩包或被修改的构建目录会停止。
+
+维护者将 `VERSION` 改为新的三段数字版本号，例如 `1.2.1`，在有推送权限的 Git 环境中运行 `./tools/publish_release.ps1 -Tag v1.2.1`。脚本核对文件清单、运行测试、试打更新包并将源码提交到 main。main 的 VERSION 改变时，Release 工作流在 Windows 上测试并发布两个压缩包，支持在 Actions 中手动重试。

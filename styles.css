@@ -21,6 +21,8 @@ button, input { font: inherit; }
 button { color: inherit; }
 
 #app {
+  /* Only the card board and the sidebar should scroll, never their shared frame. */
+  overflow: clip;
   position: relative;
   isolation: isolate;
   background:
@@ -408,13 +410,12 @@ body.drawing-page .drawing-size-control { display: flex; }
   text-align: left;
   transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+.bubble-index-item[hidden] { display: none; }
 .bubble-index-item:hover { transform: translateX(-3px); border-color: rgba(239,244,255,.52); background: linear-gradient(145deg, rgba(255,255,255,.075), hsla(var(--hue),75%,72%,.03)); box-shadow: inset 1px 1px 0 rgba(255,255,255,.34), 0 9px 18px rgba(5,8,31,.085); }
 .bubble-index-item.active { border-color: rgba(240,246,255,.66); background: linear-gradient(145deg, rgba(255,255,255,.095), hsla(var(--hue),78%,72%,.045)); box-shadow: 0 0 0 3px rgba(175,196,255,.065), inset 1px 1px 0 rgba(255,255,255,.42), 0 9px 19px rgba(5,8,31,.09); }
-.bubble-index-item.search-match { animation: indexPulse 1.05s ease 2; }
 .bubble-index-copy { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .bubble-index-date { color: rgba(235,239,255,.48); font-size: 9px; letter-spacing: .04em; white-space: nowrap; }
 .bubble-index-empty { margin: auto; color: rgba(235,239,255,.42); font-size: 11px; }
-@keyframes indexPulse { 50% { border-color: rgba(255,255,255,.9); box-shadow: 0 0 22px rgba(183,194,255,.28); } }
 
 .context-menu {
   position: fixed;
@@ -595,8 +596,7 @@ body.monochrome .bubble.child {
 }
 
 body.monochrome .bubble.selected { border-width: 2px; }
-body.monochrome .bubble-index-item.active,
-body.monochrome .bubble-index-item.search-match { outline: 1px solid #000; }
+body.monochrome .bubble-index-item.active { outline: 1px solid #000; }
 body.monochrome .bubble-index-item:hover,
 body.monochrome .icon-button:hover,
 body.monochrome .zoom-label:hover,

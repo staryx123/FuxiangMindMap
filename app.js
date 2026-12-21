@@ -551,7 +551,10 @@
     captureEditor();
     rememberDeletion({ page, index });
     state.drawingPages.splice(index, 1);
-    if (state.activePageId === pageId) state.activePageId = "home";
+    if (state.activePageId === pageId) {
+      state.activePageId = "home";
+      searchInput.value = "";
+    }
     renderPage();
     document.activeElement?.blur();
     saveState();
@@ -794,20 +797,6 @@
     if (input.rows !== rows) input.rows = rows;
   }
 
-  function addCardLine(card) {
-    finishInlineEdit();
-    finishLinkEdit();
-    selectCard(card.id, false, false);
-    if (!input.value) input.value = card.text;
-    input.value += "\n";
-    updateComposerRows();
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-    input.scrollTop = input.scrollHeight;
-    captureEditor();
-    queueSave();
-  }
-
   function renderDrawingCards() {
     const page = currentDrawingPage();
     if (!page) return;
@@ -865,12 +854,6 @@
     deleteButton.addEventListener("click", (event) => { event.stopPropagation(); deleteDrawingCard(page.id, card.id); });
     const actions = document.createElement("div");
     actions.className = "card-actions";
-    const newline = cardAction("card-newline", "换行");
-    newline.addEventListener("click", (event) => {
-      event.stopPropagation();
-      addCardLine(card);
-    });
-    actions.appendChild(newline);
     const caption = document.createElement("div");
     caption.className = "card-caption";
     caption.append(text, actions);
@@ -1177,20 +1160,13 @@
     item.querySelector(".bubble-index-copy").textContent = card.text || "（无文字）";
     const element = drawingCards.querySelector('[data-id="' + CSS.escape(card.id) + '"]');
     element?.setAttribute("aria-label", card.text || "图片文字框");
+    if (searchInput.value.trim()) filterSearchResults();
   }
 
   function renderIndex() {
     indexList.innerHTML = "";
     const page = currentDrawingPage();
     const ordered = [...(page ? page.cards : state.nodes)].sort((a, b) => a.createdAt - b.createdAt);
-    if (!ordered.length) {
-      const empty = document.createElement("p");
-      empty.className = "bubble-index-empty";
-      empty.textContent = page ? "还没有图文框" : "还没有气泡";
-      indexList.appendChild(empty);
-      return;
-    }
-
     ordered.forEach((node) => {
       const item = document.createElement("button");
       item.type = "button";
@@ -1213,6 +1189,7 @@
       item.addEventListener("click", () => page ? selectCard(node.id, true) : focusBubble(node.id));
       indexList.appendChild(item);
     });
+    filterSearchResults();
   }
 
   function expandedBubbleSize(node) {
@@ -1769,28 +1746,29 @@
   });
   window.addEventListener("blur", closeContextMenu);
 
-  function locateSearchMatch() {
+  function filterSearchResults() {
     const query = searchInput.value.trim().toLocaleLowerCase();
-    const items = [...indexList.querySelectorAll(".bubble-index-item")];
-    items.forEach((item) => item.classList.remove("search-match"));
-    if (!query) return null;
-    const match = items.find((item) => item.dataset.search.includes(query));
-    if (!match) return null;
-    void match.offsetWidth;
-    match.classList.add("search-match");
-    match.scrollIntoView({ behavior: state.theme === "monochrome" ? "auto" : "smooth", block: "center" });
-    return match;
+    let visible = 0;
+    for (const item of indexList.querySelectorAll(".bubble-index-item")) {
+      const matches = !query || item.dataset.search.includes(query);
+      item.hidden = !matches;
+      if (matches) visible++;
+    }
+    indexList.querySelector(".bubble-index-empty")?.remove();
+    if (!visible) {
+      const empty = document.createElement("p");
+      empty.className = query ? "bubble-index-empty bubble-search-empty" : "bubble-index-empty";
+      empty.textContent = query ? "没有匹配结果" : (currentDrawingPage() ? "还没有图文框" : "还没有气泡");
+      indexList.appendChild(empty);
+    }
   }
 
-  searchInput.addEventListener("input", locateSearchMatch);
+  searchInput.addEventListener("input", () => {
+    filterSearchResults();
+    indexList.scrollTop = 0;
+  });
   searchInput.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    const match = locateSearchMatch();
-    if (match) {
-      if (currentDrawingPage()) selectCard(match.dataset.id, true);
-      else focusBubble(match.dataset.id);
-    }
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
   });
 
   viewport.addEventListener("pointerdown", startPan);
@@ -1830,7 +1808,6 @@
       element.setAttribute("aria-label", card?.text || "图片文字框");
     }
     if (card) updateCardIndex(card);
-    if (searchInput.value) locateSearchMatch();
   }
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
@@ -1845,7 +1822,12 @@
   });
   drawingBoard.addEventListener("scroll", () => {
     const page = currentDrawingPage();
-    if (page) { page.scrollTop = drawingBoard.scrollTop; queueSave(); }
+    // Restoring the board can deliver a scroll event after a page switch.
+    // Leave an untouched page's implicit zero offset alone.
+    if (page && drawingBoard.scrollTop !== (page.scrollTop ?? 0)) {
+      page.scrollTop = drawingBoard.scrollTop;
+      queueSave();
+    }
   }, { passive: true });
   drawingBoard.addEventListener("wheel", (event) => {
     if (!(event.ctrlKey || event.metaKey)) return;

@@ -72,4 +72,5 @@ jobs:
           gh release create "$tag" "${target[@]}" --title "浮想 $tag" \
             --notes "Windows 电脑请下载 FuxiangMindMap-$VERSION-Windows-x64.zip，完整解压后双击 FuxiangMindMap.exe。请保留旁边的 _internal 文件夹。较小的 ZIP 供程序自动更新使用。" \
             "artifacts/releases/FuxiangMindMap-$VERSION-Windows-x64.zip" \
-            "artifacts/releases/FuxiangMindMap-$VERSION.zip"
+            "artifacts/releases/FuxiangMindMap-$VERSION.zip" \
+            "artifacts/releases/FuxiangMindMap-update.json"

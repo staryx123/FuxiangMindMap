@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1024" />
+    <meta name="description" content="用会呼吸的气泡整理想法。" />
+    <title>浮想 · 气泡思维导图</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="app" aria-label="浮想气泡思维导图">
+      <div class="wallpaper wallpaper-a"></div>
+      <div class="wallpaper wallpaper-b"></div>
+      <div class="ambient ambient-a"></div>
+      <div class="ambient ambient-b"></div>
+      <div class="noise"></div>
+
+      <nav class="page-navigation" aria-label="页面导航">
+        <div id="page-tabs" role="tablist" aria-label="思维页面"></div>
+        <button id="add-page" type="button" aria-label="新建画图思想页面" title="新建画图思想页面">＋</button>
+      </nav>
+
+      <header class="topbar glass">
+        <div class="brand" aria-label="浮想">
+          <span class="brand-orb"></span>
+          <span>浮想</span>
+        </div>
+        <div class="controls" aria-label="视图控制">
+          <label class="drawing-size-control" for="drawing-card-size">框大小 <input id="drawing-card-size" type="range" min="180" max="720" step="1" value="240" aria-describedby="drawing-card-size-value" /><output id="drawing-card-size-value" for="drawing-card-size">240 px</output></label>
+          <button id="zoom-out" class="icon-button" aria-label="缩小" title="缩小">−</button>
+          <button id="zoom-label" class="zoom-label" aria-label="重置缩放" title="重置缩放">100%</button>
+          <button id="zoom-in" class="icon-button" aria-label="放大" title="放大">＋</button>
+          <span class="divider"></span>
+          <button id="fullscreen" class="icon-button fullscreen-icon" aria-label="全屏" title="全屏"></button>
+        </div>
+      </header>
+
+      <section id="viewport" class="viewport" aria-label="思维导图画布">
+        <div id="world" class="world">
+          <svg id="connections" class="connections" aria-hidden="true"></svg>
+          <div id="bubble-layer" class="bubble-layer"></div>
+        </div>
+        <div id="empty-state" class="empty-state">
+          <span class="empty-orb"></span>
+          <p>写下第一个念头</p>
+          <small>按 Enter，让它浮起来</small>
+        </div>
+      </section>
+
+      <section id="drawing-board" class="drawing-board" aria-label="画图思想卡片" hidden>
+        <div id="drawing-cards" class="drawing-cards"></div>
+        <button id="add-card" class="add-card" type="button" title="添加图片文字框" aria-label="添加图片文字框">＋</button>
+      </section>
+
+      <aside id="bubble-index" class="bubble-index glass" aria-label="气泡时间列表">
+        <label class="bubble-search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="bubble-search-input" type="search" autocomplete="off" placeholder="查找气泡…" aria-label="查找气泡" />
+        </label>
+        <div id="bubble-index-list" class="bubble-index-list" role="list"></div>
+      </aside>
+
+      <div class="footer-actions glass" aria-label="保存与风格">
+        <button id="theme-toggle" type="button" aria-pressed="false" title="切换黑白风格">切换黑白</button>
+        <button id="save-map" type="button" title="保存思维导图（Ctrl+S）">保存</button>
+        <span id="save-status" role="status" aria-live="polite">正在读取…</span>
+      </div>
+
+      <form id="composer" class="composer glass" autocomplete="off">
+        <span id="selection-dot" class="selection-dot" aria-hidden="true"></span>
+        <textarea
+          id="thought-input"
+          rows="1"
+          maxlength="120"
+          aria-label="输入一个想法"
+          placeholder="输入一个想法，按 Enter 创建气泡…"
+        ></textarea>
+        <span id="parent-hint" class="parent-hint"></span>
+        <button id="send" class="send-button" type="submit" aria-label="创建气泡" title="创建气泡">
+          <span>↑</span>
+        </button>
+      </form>
+
+      <div id="context-menu" class="context-menu glass" role="menu" aria-hidden="true">
+        <button id="paste-image" type="button" role="menuitem" hidden>粘贴图片</button>
+        <button id="delete-bubble" type="button" role="menuitem">
+          <span class="trash-icon" aria-hidden="true"></span>
+          <span id="delete-label">删除气泡</span>
+        </button>
+      </div>
+    </main>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script src="glass.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
